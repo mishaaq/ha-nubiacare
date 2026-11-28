@@ -35,6 +35,9 @@
     },
     "message_too_long": {
       "message": "Message must be no more than {max_length} characters; emoji count as two."
+    },
+    "focus_schedule_error": {
+      "message": "Unable to update the Nubia Care focus-mode calendar: {reason}"
     }
   },
   "entity": {

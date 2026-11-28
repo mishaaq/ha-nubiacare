@@ -20,6 +20,10 @@ On setup or reload, the integration retrieves the account's current device list 
 
 Use the **Nubia Care: Refresh location** action in an automation or script to ask a device to report its current location. Select the device as the target. The integration waits about 10 seconds after the request, then refreshes its device data.
 
+## Focus-mode calendar
+
+The focus-mode calendar supports Home Assistant calendar event creation, editing, and deletion. Events must be weekly recurring because Nubia Care schedules repeat by weekday. Creating an event adds one enabled interval (`am` for starts before noon, otherwise `pm`) and a disabled, time-less sibling interval. Editing changes the selected interval and the rule's shared name and weekdays while preserving its sibling and statuses. Deleting an event disables that interval and clears its times while another enabled interval remains; if it is the rule's last enabled interval, the whole rule is deleted. Because Nubia stores weekly rules rather than individual occurrences, choosing either **this event** or **this and future events** in Home Assistant applies the change to the whole weekly interval. The native calendar editor does not provide an enabled-state toggle; event descriptions or locations are also unsupported.
+
 ## Firmware updates
 
 The integration creates a firmware update entity for each device. It reports the installed and available versions, release notes, and package size, and supports requesting installation of the available update. Nubia Care does not report whether an update is active or its progress, so Home Assistant cannot show installation progress.
