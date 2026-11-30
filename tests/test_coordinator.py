@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock
 
@@ -49,6 +50,38 @@ async def test_device_coordinator_fetches_state_only(hass: HomeAssistant) -> Non
     assert data is device_state
     api.async_get_device.assert_awaited_once_with(session, "device-1")
     api.async_get_device_configuration.assert_not_awaited()
+
+
+async def test_state_coordinator_listens_for_location_mode(
+    hass: HomeAssistant,
+) -> None:
+    """React to configuration coordinator data updates."""
+    config_entry = MockConfigEntry(domain=DOMAIN)
+    config_entry.add_to_hass(hass)
+    api = MagicMock(spec=NubiaAPI)
+    api.async_get_device = AsyncMock(
+        return_value=NubiaDeviceState({"imei": "device-1"})
+    )
+    session = NubiaSession(openid="open-id", accesstoken="token")
+    state_coordinator = NubiaCareCoordinator(
+        hass,
+        config_entry,
+        api,
+        session,
+        "device-1",
+        {3: {"interval": 5, "model_name": "精准模式"}},
+    )
+    configuration_coordinator = NubiaCareConfigurationCoordinator(
+        hass, config_entry, api, session, "device-1"
+    )
+    state_coordinator.async_listen_for_configuration(configuration_coordinator)
+
+    configuration_coordinator.async_set_updated_data(
+        NubiaDeviceConfiguration({"locMode": 3})
+    )
+
+    assert state_coordinator.update_interval == timedelta(minutes=5)
+    await state_coordinator.async_shutdown()
 
 
 async def test_configuration_coordinator_fetches_settings_every_five_minutes(

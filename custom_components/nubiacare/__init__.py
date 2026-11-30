@@ -149,15 +149,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: NubiaCareConfigEntry) ->
     device_ids = list(device_infos)
 
     coordinators = {
-        device_id: NubiaCareCoordinator(hass, entry, api, session, device_id)
+        device_id: NubiaCareCoordinator(
+            hass,
+            entry,
+            api,
+            session,
+            device_id,
+            device_infos[device_id].location_refresh_modes,
+        )
         for device_id in device_ids
     }
+
     configuration_coordinators = {
         device_id: NubiaCareConfigurationCoordinator(
             hass, entry, api, session, device_id
         )
         for device_id in device_ids
     }
+    for device_id, coordinator in coordinators.items():
+        coordinator.async_listen_for_configuration(
+            configuration_coordinators[device_id]
+        )
     await asyncio.gather(
         *(
             coordinator.async_config_entry_first_refresh()

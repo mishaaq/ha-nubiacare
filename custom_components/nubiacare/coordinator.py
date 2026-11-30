@@ -6,8 +6,10 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, override
 
+from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from nubia_care import (
+    LocationRefreshMode,
     NubiaAPI,
     NubiaDeviceConfiguration,
     NubiaDeviceState,
@@ -32,13 +34,14 @@ class NubiaCareCoordinator(DataUpdateCoordinator[NubiaDeviceState]):
 
     config_entry: NubiaCareConfigEntry
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         hass: HomeAssistant,
         config_entry: NubiaCareConfigEntry,
         api: NubiaAPI,
         session: NubiaSession,
         device_id: str,
+        location_refresh_modes: dict[int, LocationRefreshMode] | None = None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -51,6 +54,39 @@ class NubiaCareCoordinator(DataUpdateCoordinator[NubiaDeviceState]):
         self._api = api
         self._session = session
         self._device_id = device_id
+        self._location_refresh_modes = location_refresh_modes or {}
+        self._unsub_configuration_listener: object | None = None
+
+    def async_listen_for_configuration(
+        self, configuration_coordinator: NubiaCareConfigurationCoordinator
+    ) -> None:
+        """Listen for configuration changes and update polling interval."""
+
+        @callback
+        def configuration_updated() -> None:
+            configuration = configuration_coordinator.data
+            if configuration is None or configuration.loc_mode is None:
+                return
+
+            config = self._location_refresh_modes.get(configuration.loc_mode)
+            if config is None:
+                return
+
+            interval = timedelta(minutes=config["interval"])
+            if interval != self.update_interval:
+                self.update_interval = interval
+
+        self._unsub_configuration_listener = (
+            configuration_coordinator.async_add_listener(configuration_updated)
+        )
+
+    @override
+    async def async_shutdown(self) -> None:
+        """Remove configuration listener and shut down polling."""
+        if callable(self._unsub_configuration_listener):
+            self._unsub_configuration_listener()
+            self._unsub_configuration_listener = None
+        await super().async_shutdown()
 
     @override
     async def _async_update_data(self) -> NubiaDeviceState:
