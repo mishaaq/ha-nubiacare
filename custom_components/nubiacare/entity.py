@@ -45,6 +45,7 @@ def create_device_info(device: NubiaCareDevice) -> DeviceInfo:
         identifiers={(DOMAIN, device.device_id)},
         manufacturer=manufacturer,
         model=model,
+        model_id=device_info.model,
         name=device_info.name or device_info.id,
         sw_version=(
             device.firmware.device_firmware if device.firmware is not None else None
