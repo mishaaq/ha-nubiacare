@@ -45,6 +45,7 @@ PLATFORMS: list[Platform] = [
     Platform.CALENDAR,
     Platform.DEVICE_TRACKER,
     Platform.NOTIFY,
+    Platform.SELECT,
     Platform.SENSOR,
     Platform.UPDATE,
 ]
