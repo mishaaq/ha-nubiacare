@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "button": {
+      "request_location": {
+        "default": "mdi:crosshairs-gps"
+      }
+    }
+  }
+}
