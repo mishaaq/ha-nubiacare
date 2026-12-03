@@ -37,10 +37,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-_API_ERROR_TRANSLATIONS = {
-    "设备离线": "Device is offline",
-}
-
 PLATFORMS: list[Platform] = [
     Platform.CALENDAR,
     Platform.DEVICE_TRACKER,
@@ -103,11 +99,10 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
             )
         except NubiaError as err:
             _LOGGER.exception("Nubia Care location request failed")
-            reason = _API_ERROR_TRANSLATIONS.get(str(err), str(err))
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="request_location_failed",
-                translation_placeholders={"reason": reason},
+                translation_placeholders={"reason": str(err)},
             ) from err
         await asyncio.sleep(LOCATION_REQUEST_DELAY)
         await coordinator.async_request_refresh()

@@ -14,7 +14,7 @@ from homeassistant.components.update import (
     UpdateEntityFeature,
 )
 from homeassistant.exceptions import HomeAssistantError
-from nubia_care import NubiaError, NubiaFirmware
+from nubia_care import NubiaError, NubiaFirmware, NubiaTokenExpiredError
 
 from .const import DOMAIN
 from .entity import NubiaCareDevice, create_device_info
@@ -45,6 +45,7 @@ async def async_setup_entry(
                 runtime_data.api,
                 runtime_data.session,
                 device,
+                entry,
             )
             for device in runtime_data.devices
         ],
@@ -68,11 +69,13 @@ class NubiaCareUpdateEntity(UpdateEntity):
         api: NubiaAPI,
         session: NubiaSession,
         device: NubiaCareDevice,
+        entry: NubiaCareConfigEntry,
     ) -> None:
         """Initialize the firmware update entity."""
         super().__init__()
         self._api = api
         self._session = session
+        self._entry = entry
         self._initial_device = device
         self._device_id = device.device_id
         self._attr_unique_id = f"{device.device_id}_firmware"
@@ -85,6 +88,14 @@ class NubiaCareUpdateEntity(UpdateEntity):
             self._firmware = await self._api.async_get_device_firmware(
                 self._session, self._device_id
             )
+        except NubiaTokenExpiredError as err:
+            self.hass.config_entries.async_schedule_reload(self._entry.entry_id)
+            _LOGGER.warning(
+                "Nubia Care token expired while fetching firmware for device %s: %s",
+                self._device_id,
+                err,
+            )
+            self._firmware = None
         except NubiaError as err:
             _LOGGER.warning(
                 "Unable to fetch Nubia Care firmware version for device %s: %s",
@@ -113,6 +124,17 @@ class NubiaCareUpdateEntity(UpdateEntity):
             await self._api.async_install_device_firmware(
                 self._session, self._device_id
             )
+        except NubiaTokenExpiredError as err:
+            self.hass.config_entries.async_schedule_reload(self._entry.entry_id)
+            _LOGGER.exception(
+                "Nubia Care firmware update request failed for device %s",
+                self._device_id,
+            )
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="install_update_failed",
+                translation_placeholders={"reason": str(err)},
+            ) from err
         except NubiaError as err:
             _LOGGER.exception(
                 "Nubia Care firmware update request failed for device %s",

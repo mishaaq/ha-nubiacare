@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from nubia_care import (
     NubiaAPI,
     NubiaDeviceConfiguration,
     NubiaDeviceState,
     NubiaSession,
+    NubiaTokenExpiredError,
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -107,3 +110,35 @@ async def test_configuration_coordinator_fetches_settings_every_five_minutes(
     assert coordinator.data is configuration
     assert coordinator.update_interval == CONFIGURATION_UPDATE_INTERVAL
     api.async_get_device_configuration.assert_awaited_once_with(session, "device-1")
+
+
+@pytest.mark.parametrize(
+    ("coordinator_type", "api_method"),
+    [
+        (NubiaCareCoordinator, "async_get_device"),
+        (NubiaCareConfigurationCoordinator, "async_get_device_configuration"),
+    ],
+)
+async def test_token_expiration_schedules_entry_reload(
+    hass: HomeAssistant,
+    coordinator_type: type[NubiaCareCoordinator | NubiaCareConfigurationCoordinator],
+    api_method: str,
+) -> None:
+    """Reload the config entry when either coordinator sees an expired token."""
+    config_entry = MockConfigEntry(domain=DOMAIN)
+    config_entry.add_to_hass(hass)
+    api = MagicMock(spec=NubiaAPI)
+    getattr(api, api_method).side_effect = NubiaTokenExpiredError("Nubia token expired")
+    coordinator = coordinator_type(
+        hass,
+        config_entry,
+        api,
+        NubiaSession(openid="open-id", accesstoken="token"),
+        "device-1",
+    )
+
+    with patch.object(hass.config_entries, "async_schedule_reload") as schedule_reload:
+        await coordinator.async_refresh()
+
+    assert isinstance(coordinator.last_exception, UpdateFailed)
+    schedule_reload.assert_called_once_with(config_entry.entry_id)

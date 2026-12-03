@@ -15,6 +15,7 @@ from nubia_care import (
     NubiaDeviceState,
     NubiaError,
     NubiaSession,
+    NubiaTokenExpiredError,
 )
 
 from .const import DOMAIN
@@ -95,6 +96,13 @@ class NubiaCareCoordinator(DataUpdateCoordinator[NubiaDeviceState]):
             device_state = await self._api.async_get_device(
                 self._session, self._device_id
             )
+        except NubiaTokenExpiredError as err:
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+            message = (
+                f"Unable to fetch Nubia Care device details for {self._device_id}: "
+                f"{err}"
+            )
+            raise UpdateFailed(message) from err
         except NubiaError as err:
             message = (
                 f"Unable to fetch Nubia Care device details for {self._device_id}: "
@@ -144,6 +152,13 @@ class NubiaCareConfigurationCoordinator(
             return await self._api.async_get_device_configuration(
                 self._session, self._device_id
             )
+        except NubiaTokenExpiredError as err:
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+            message = (
+                f"Unable to fetch Nubia Care device configuration for "
+                f"{self._device_id}: {err}"
+            )
+            raise UpdateFailed(message) from err
         except NubiaError as err:
             message = (
                 f"Unable to fetch Nubia Care device configuration for "
