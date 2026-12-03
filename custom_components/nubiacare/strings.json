@@ -41,6 +41,11 @@
     }
   },
   "entity": {
+    "button": {
+      "request_location": {
+        "name": "Request location"
+      }
+    },
     "calendar": {
       "focus_mode": {
         "name": "Focus mode"

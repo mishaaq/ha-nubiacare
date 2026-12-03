@@ -27,7 +27,7 @@ from nubia_care import (
     NubiaSession,
 )
 
-from .const import DOMAIN
+from .const import DOMAIN, LOCATION_REQUEST_DELAY
 from .coordinator import NubiaCareConfigurationCoordinator, NubiaCareCoordinator
 from .entity import NubiaCareDevice
 
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
+    Platform.BUTTON,
     Platform.CALENDAR,
     Platform.DEVICE_TRACKER,
     Platform.NOTIFY,
@@ -45,7 +46,6 @@ PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.UPDATE,
 ]
-LOCATION_REQUEST_DELAY = 10
 
 
 @dataclass(slots=True)
