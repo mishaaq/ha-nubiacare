@@ -14,5 +14,5 @@
   "requirements": [
     "libnubiacare-py==0.9.0"
   ],
-  "version": "0.10.0"
+  "version": "0.11.0"
 }
