@@ -60,6 +60,15 @@
     "sensor": {
       "battery": {
         "name": "Battery"
+      },
+      "total_steps": {
+        "name": "Total steps"
+      },
+      "total_calories": {
+        "name": "Total calories"
+      },
+      "total_distance": {
+        "name": "Total distance"
       }
     },
     "update": {

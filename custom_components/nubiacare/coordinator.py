@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, override
 
 from homeassistant.core import callback
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from nubia_care import (
     LocationRefreshMode,
@@ -15,6 +16,7 @@ from nubia_care import (
     NubiaDeviceState,
     NubiaError,
     NubiaSession,
+    NubiaSportDaily,
     NubiaTokenExpiredError,
 )
 
@@ -162,6 +164,73 @@ class NubiaCareConfigurationCoordinator(
         except NubiaError as err:
             message = (
                 f"Unable to fetch Nubia Care device configuration for "
+                f"{self._device_id}: {err}"
+            )
+            raise UpdateFailed(message) from err
+
+
+class NubiaCareSportDailyCoordinator(DataUpdateCoordinator[list[NubiaSportDaily]]):
+    """Fetch current-day hourly activity totals for one Nubia Care device."""
+
+    config_entry: NubiaCareConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        config_entry: NubiaCareConfigEntry,
+        api: NubiaAPI,
+        session: NubiaSession,
+        device_id: str,
+    ) -> None:
+        """Initialize the hourly activity coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=config_entry,
+            name=f"{DOMAIN} daily sport",
+            update_interval=None,
+        )
+        self._api = api
+        self._session = session
+        self._device_id = device_id
+        self._hass = hass
+        self._unsub_hourly_refresh: object | None = None
+
+    def async_listen_for_hourly_refresh(self) -> None:
+        """Schedule activity refreshes at the start of every local hour."""
+        self._unsub_hourly_refresh = async_track_time_change(
+            self._hass, self._async_update_at_hour, minute=0, second=0
+        )
+
+    @override
+    async def async_shutdown(self) -> None:
+        """Remove the hourly listener and shut down the coordinator."""
+        if callable(self._unsub_hourly_refresh):
+            self._unsub_hourly_refresh()
+            self._unsub_hourly_refresh = None
+        await super().async_shutdown()
+
+    async def _async_update_at_hour(self, _: datetime) -> None:
+        """Refresh activity data on the hour."""
+        await self.async_request_refresh()
+
+    @override
+    async def _async_update_data(self) -> list[NubiaSportDaily]:
+        """Fetch current-day hourly activity data for this device."""
+        try:
+            return await self._api.async_get_device_sport_daily(
+                self._session, self._device_id
+            )
+        except NubiaTokenExpiredError as err:
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+            message = (
+                f"Unable to fetch Nubia Care daily sport data for "
+                f"{self._device_id}: {err}"
+            )
+            raise UpdateFailed(message) from err
+        except NubiaError as err:
+            message = (
+                f"Unable to fetch Nubia Care daily sport data for "
                 f"{self._device_id}: {err}"
             )
             raise UpdateFailed(message) from err

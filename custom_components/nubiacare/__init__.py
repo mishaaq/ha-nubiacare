@@ -28,7 +28,11 @@ from nubia_care import (
 )
 
 from .const import DOMAIN, LOCATION_REQUEST_DELAY
-from .coordinator import NubiaCareConfigurationCoordinator, NubiaCareCoordinator
+from .coordinator import (
+    NubiaCareConfigurationCoordinator,
+    NubiaCareCoordinator,
+    NubiaCareSportDailyCoordinator,
+)
 from .entity import NubiaCareDevice
 
 if TYPE_CHECKING:
@@ -57,6 +61,7 @@ class NubiaCareRuntimeData:
     devices: list[NubiaCareDevice]
     coordinators: dict[str, NubiaCareCoordinator]
     configuration_coordinators: dict[str, NubiaCareConfigurationCoordinator]
+    sport_daily_coordinators: dict[str, NubiaCareSportDailyCoordinator]
 
 
 type NubiaCareConfigEntry = ConfigEntry[NubiaCareRuntimeData]
@@ -162,6 +167,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NubiaCareConfigEntry) ->
         )
         for device_id in device_ids
     }
+    sport_daily_coordinators = {
+        device_id: NubiaCareSportDailyCoordinator(hass, entry, api, session, device_id)
+        for device_id in device_ids
+    }
     for device_id, coordinator in coordinators.items():
         coordinator.async_listen_for_configuration(
             configuration_coordinators[device_id]
@@ -172,9 +181,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: NubiaCareConfigEntry) ->
             for coordinator in (
                 *coordinators.values(),
                 *configuration_coordinators.values(),
+                *sport_daily_coordinators.values(),
             )
         )
     )
+    for coordinator in sport_daily_coordinators.values():
+        coordinator.async_listen_for_hourly_refresh()
 
     devices: list[NubiaCareDevice] = []
     for device_id, device_info in device_infos.items():
@@ -192,6 +204,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NubiaCareConfigEntry) ->
         devices=devices,
         coordinators=coordinators,
         configuration_coordinators=configuration_coordinators,
+        sport_daily_coordinators=sport_daily_coordinators,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

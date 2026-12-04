@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -13,6 +13,7 @@ from nubia_care import (
     NubiaDeviceConfiguration,
     NubiaDeviceState,
     NubiaSession,
+    NubiaSportDaily,
     NubiaTokenExpiredError,
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -22,6 +23,7 @@ from custom_components.nubiacare.coordinator import (
     CONFIGURATION_UPDATE_INTERVAL,
     NubiaCareConfigurationCoordinator,
     NubiaCareCoordinator,
+    NubiaCareSportDailyCoordinator,
 )
 
 if TYPE_CHECKING:
@@ -112,16 +114,52 @@ async def test_configuration_coordinator_fetches_settings_every_five_minutes(
     api.async_get_device_configuration.assert_awaited_once_with(session, "device-1")
 
 
+async def test_sport_daily_coordinator_refreshes_on_the_hour(
+    hass: HomeAssistant,
+) -> None:
+    """Fetch sport data without interval polling and refresh on each hour."""
+    config_entry = MockConfigEntry(domain=DOMAIN)
+    config_entry.add_to_hass(hass)
+    api = MagicMock(spec=NubiaAPI)
+    sport_daily = [NubiaSportDaily({"hour": 12, "totalStep": 100})]
+    api.async_get_device_sport_daily = AsyncMock(return_value=sport_daily)
+    session = NubiaSession(openid="open-id", accesstoken="token")
+
+    with patch(
+        "custom_components.nubiacare.coordinator.async_track_time_change"
+    ) as track_time_change:
+        coordinator = NubiaCareSportDailyCoordinator(
+            hass, config_entry, api, session, "device-1"
+        )
+        coordinator.async_listen_for_hourly_refresh()
+
+        assert coordinator.update_interval is None
+        track_time_change.assert_called_once()
+        assert track_time_change.call_args.args[0] is hass
+        assert track_time_change.call_args.kwargs == {"minute": 0, "second": 0}
+
+        await track_time_change.call_args.args[1](datetime.now(UTC))
+
+    assert coordinator.data == sport_daily
+    api.async_get_device_sport_daily.assert_awaited_once_with(session, "device-1")
+    await coordinator.async_shutdown()
+
+
 @pytest.mark.parametrize(
     ("coordinator_type", "api_method"),
     [
         (NubiaCareCoordinator, "async_get_device"),
         (NubiaCareConfigurationCoordinator, "async_get_device_configuration"),
+        (NubiaCareSportDailyCoordinator, "async_get_device_sport_daily"),
     ],
 )
 async def test_token_expiration_schedules_entry_reload(
     hass: HomeAssistant,
-    coordinator_type: type[NubiaCareCoordinator | NubiaCareConfigurationCoordinator],
+    coordinator_type: type[
+        NubiaCareCoordinator
+        | NubiaCareConfigurationCoordinator
+        | NubiaCareSportDailyCoordinator
+    ],
     api_method: str,
 ) -> None:
     """Reload the config entry when either coordinator sees an expired token."""
@@ -142,3 +180,4 @@ async def test_token_expiration_schedules_entry_reload(
 
     assert isinstance(coordinator.last_exception, UpdateFailed)
     schedule_reload.assert_called_once_with(config_entry.entry_id)
+    await coordinator.async_shutdown()
