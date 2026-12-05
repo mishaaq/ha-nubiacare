@@ -74,7 +74,7 @@ async def test_state_coordinator_listens_for_location_mode(
         api,
         session,
         "device-1",
-        {3: {"interval": 5, "model_name": "精准模式"}},
+        {3: {"interval": 5, "model_name": "precise"}},
     )
     configuration_coordinator = NubiaCareConfigurationCoordinator(
         hass, config_entry, api, session, "device-1"

@@ -14,9 +14,9 @@ from custom_components.nubiacare.entity import NubiaCareDevice
 from custom_components.nubiacare.select import NubiaCareLocationRefreshModeSelect
 
 LOCATION_REFRESH_MODES = {
-    1: {"interval": 60, "model_name": "省电模式"},
-    2: {"interval": 10, "model_name": "普通模式"},
-    3: {"interval": 5, "model_name": "精准模式"},
+    1: {"interval": 60, "model_name": "power_saving"},
+    2: {"interval": 10, "model_name": "standard"},
+    3: {"interval": 5, "model_name": "precise"},
 }
 
 
@@ -60,8 +60,8 @@ def test_location_refresh_mode_options_and_current_option() -> None:
     """Expose mapped names and reflect the active location mode."""
     select, _ = _select_with_mode(3)
 
-    assert select.options == ["1", "2", "3"]
-    assert select.current_option == "3"
+    assert select.options == ["power_saving", "standard", "precise"]
+    assert select.current_option == "precise"
 
 
 async def test_location_refresh_mode_save_and_refresh() -> None:
@@ -69,12 +69,12 @@ async def test_location_refresh_mode_save_and_refresh() -> None:
     select, api = _select_with_mode(3)
 
     with patch.object(select, "async_write_ha_state") as write_state:
-        await select.async_select_option("1")
+        await select.async_select_option("power_saving")
 
     api.async_save_device_location_refresh_mode.assert_awaited_once_with(
         NubiaSession(openid="open-id", accesstoken="token"),
         "device-1",
         1,
     )
-    assert select.current_option == "1"
+    assert select.current_option == "power_saving"
     write_state.assert_called_once_with()

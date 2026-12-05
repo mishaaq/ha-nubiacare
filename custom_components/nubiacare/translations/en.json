@@ -85,9 +85,9 @@
       "location_refresh_mode": {
         "name": "Location refresh mode",
         "state": {
-          "1": "Power saving",
-          "2": "Standard",
-          "3": "Precise"
+          "power_saving": "Power saving",
+          "standard": "Standard",
+          "precise": "Precise"
         }
       }
     }

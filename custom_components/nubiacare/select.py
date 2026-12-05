@@ -57,9 +57,12 @@ class NubiaCareLocationRefreshModeSelect(  # pyright: ignore[reportIncompatibleV
         super().__init__(coordinator)
         self._initial_device = device
         self._attr_unique_id = f"{device.device_id}_location_refresh_mode"
-        self._attr_options = [
-            str(mode) for mode in device.device_info.location_refresh_modes
-        ]
+        self._attr_options = list(
+            dict.fromkeys(
+                config["model_name"]
+                for config in device.device_info.location_refresh_modes.values()
+            )
+        )
         self._update_current_option()
 
     def _update_current_option(self) -> None:
@@ -73,11 +76,8 @@ class NubiaCareLocationRefreshModeSelect(  # pyright: ignore[reportIncompatibleV
             self._attr_current_option = None
             return
 
-        self._attr_current_option = (
-            str(loc_mode)
-            if loc_mode in self._initial_device.device_info.location_refresh_modes
-            else None
-        )
+        config = self._initial_device.device_info.location_refresh_modes.get(loc_mode)
+        self._attr_current_option = config["model_name"] if config else None
 
     @callback
     @override
@@ -92,8 +92,10 @@ class NubiaCareLocationRefreshModeSelect(  # pyright: ignore[reportIncompatibleV
         mode = next(
             (
                 mode
-                for mode in self._initial_device.device_info.location_refresh_modes
-                if str(mode) == option
+                for mode, config in (
+                    self._initial_device.device_info.location_refresh_modes.items()
+                )
+                if config["model_name"] == option
             ),
             None,
         )
