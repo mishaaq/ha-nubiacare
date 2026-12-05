@@ -37,6 +37,7 @@ from .entity import NubiaCareDevice
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
+    from homeassistant.helpers.device_registry import DeviceEntry
     from homeassistant.helpers.typing import ConfigType
 
 _LOGGER = logging.getLogger(__name__)
@@ -213,3 +214,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: NubiaCareConfigEntry) ->
 async def async_unload_entry(hass: HomeAssistant, entry: NubiaCareConfigEntry) -> bool:
     """Unload a Nubia Care config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    _: HomeAssistant,
+    entry: NubiaCareConfigEntry,
+    device_entry: DeviceEntry,
+) -> bool:
+    """Remove a Nubia Care config entry device when it's no longer reported."""
+    return not any(
+        domain == DOMAIN
+        and any(device.device_id == identifier for device in entry.runtime_data.devices)
+        for domain, identifier in device_entry.identifiers
+    )
