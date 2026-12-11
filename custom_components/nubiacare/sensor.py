@@ -42,16 +42,23 @@ async def async_setup_entry(
             NubiaCareBatterySensor(
                 entry.runtime_data.coordinators[device.device_id], device
             ),
-            NubiaCareTotalStepsSensor(
-                entry.runtime_data.sport_daily_coordinators[device.device_id], device
-            ),
-            NubiaCareTotalCaloriesSensor(
-                entry.runtime_data.sport_daily_coordinators[device.device_id], device
-            ),
-            NubiaCareTotalDistanceSensor(
-                entry.runtime_data.sport_daily_coordinators[device.device_id], device
-            ),
+            *_sport_daily_entities(entry, device),
         )
+    )
+
+
+def _sport_daily_entities(
+    entry: NubiaCareConfigEntry, device: NubiaCareDevice
+) -> tuple[NubiaCareSportDailySensor, ...]:
+    """Return activity sensors when the device reports step support."""
+    if device.device_info.features.supports("step") is not True:
+        return ()
+
+    coordinator = entry.runtime_data.sport_daily_coordinators[device.device_id]
+    return (
+        NubiaCareTotalStepsSensor(coordinator, device),
+        NubiaCareTotalCaloriesSensor(coordinator, device),
+        NubiaCareTotalDistanceSensor(coordinator, device),
     )
 
 

@@ -1,7 +1,9 @@
 """Tests for Nubia Care sensors."""
 
+import asyncio
 import json
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
@@ -9,16 +11,73 @@ from nubia_care import NubiaAPI, NubiaDevice, NubiaSession, NubiaSportDaily
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.nubiacare.const import DOMAIN
-from custom_components.nubiacare.coordinator import NubiaCareSportDailyCoordinator
+from custom_components.nubiacare.coordinator import (
+    NubiaCareCoordinator,
+    NubiaCareSportDailyCoordinator,
+)
 from custom_components.nubiacare.entity import NubiaCareDevice
 from custom_components.nubiacare.sensor import (
+    NubiaCareBatterySensor,
     NubiaCareTotalCaloriesSensor,
     NubiaCareTotalDistanceSensor,
     NubiaCareTotalStepsSensor,
+    async_setup_entry,
 )
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+
+def test_setup_entry_only_creates_sport_daily_sensors_for_step_devices() -> None:
+    """Create activity sensors only for devices that support steps."""
+    supported_device = NubiaCareDevice(
+        "supported",
+        NubiaDevice({"imei": "supported", "support_step": 1, "support_wifi": 0}),
+    )
+    unsupported_device = NubiaCareDevice(
+        "unsupported",
+        NubiaDevice({"imei": "unsupported", "support_step": 0}),
+    )
+    entry = SimpleNamespace(
+        runtime_data=SimpleNamespace(
+            devices=[supported_device, unsupported_device],
+            coordinators={
+                "supported": MagicMock(spec=NubiaCareCoordinator),
+                "unsupported": MagicMock(spec=NubiaCareCoordinator),
+            },
+            sport_daily_coordinators={
+                "supported": MagicMock(spec=NubiaCareSportDailyCoordinator, data=[]),
+                "unsupported": MagicMock(spec=NubiaCareSportDailyCoordinator, data=[]),
+            },
+        )
+    )
+    added_entities: list[object] = []
+
+    def add_entities(entities: object) -> None:
+        added_entities.extend(entities)  # type: ignore[arg-type]
+
+    asyncio.run(async_setup_entry(MagicMock(), entry, add_entities))  # type: ignore[arg-type]
+
+    assert {
+        entity.unique_id
+        for entity in added_entities
+        if isinstance(entity, NubiaCareBatterySensor)
+    } == {"supported_battery", "unsupported_battery"}
+    assert [
+        entity.unique_id
+        for entity in added_entities
+        if isinstance(entity, NubiaCareTotalStepsSensor)
+    ] == ["supported_total_steps"]
+    assert [
+        entity.unique_id
+        for entity in added_entities
+        if isinstance(entity, NubiaCareTotalCaloriesSensor)
+    ] == ["supported_total_calories"]
+    assert [
+        entity.unique_id
+        for entity in added_entities
+        if isinstance(entity, NubiaCareTotalDistanceSensor)
+    ] == ["supported_total_distance"]
 
 
 async def test_sport_daily_sensors_show_totals_and_hourly_values(

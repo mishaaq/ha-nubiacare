@@ -38,6 +38,7 @@ async def async_setup_entry(
             device,
         )
         for device in runtime_data.devices
+        if device.device_info.features.supports("chat") is True
     )
 
 

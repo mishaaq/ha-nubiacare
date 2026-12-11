@@ -1,5 +1,6 @@
 """Tests for Nubia Care focus-mode calendars."""
 
+import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -12,6 +13,7 @@ from homeassistant.components.calendar.const import (
 )
 from nubia_care import (
     NubiaAPI,
+    NubiaDevice,
     NubiaDeviceConfiguration,
     NubiaSession,
 )
@@ -20,6 +22,7 @@ from custom_components.nubiacare.calendar import (
     NubiaCareFocusCalendar,
     _events_for_schedule,
     _next_confirmed_event,
+    async_setup_entry,
 )
 from custom_components.nubiacare.entity import NubiaCareDevice
 
@@ -43,6 +46,46 @@ def _calendar_with_schedule(
         NubiaCareDevice(device_id="device-1", device_info=MagicMock()),
     )
     return calendar, api, coordinator
+
+
+def test_setup_entry_only_creates_calendars_for_disturb_devices() -> None:
+    """Create focus calendars only for devices that support disturb mode."""
+    devices = [
+        SimpleNamespace(
+            device_id="supported",
+            device_info=NubiaDevice({"imei": "supported", "support_disturb": 1}),
+        ),
+        SimpleNamespace(
+            device_id="unsupported",
+            device_info=NubiaDevice({"imei": "unsupported", "support_disturb": 0}),
+        ),
+        SimpleNamespace(
+            device_id="unknown",
+            device_info=NubiaDevice({"imei": "unknown"}),
+        ),
+    ]
+    entry = SimpleNamespace(
+        runtime_data=SimpleNamespace(
+            devices=devices,
+            configuration_coordinators={
+                "supported": MagicMock(),
+                "unsupported": MagicMock(),
+                "unknown": MagicMock(),
+            },
+        )
+    )
+    added_entities: list[object] = []
+
+    def add_entities(entities: object) -> None:
+        added_entities.extend(entities)  # type: ignore[arg-type]
+
+    asyncio.run(async_setup_entry(MagicMock(), entry, add_entities))  # type: ignore[arg-type]
+
+    assert [
+        entity.unique_id
+        for entity in added_entities
+        if isinstance(entity, NubiaCareFocusCalendar)
+    ] == ["supported_focus_mode"]
 
 
 def test_events_for_schedule_expands_weekdays_and_interval_statuses() -> None:

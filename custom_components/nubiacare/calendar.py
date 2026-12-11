@@ -61,6 +61,7 @@ async def async_setup_entry(
             device,
         )
         for device in entry.runtime_data.devices
+        if device.device_info.features.supports("disturb") is True
     )
 
 
