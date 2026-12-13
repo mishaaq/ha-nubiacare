@@ -8,12 +8,18 @@ rules:
   config-flow: done
   dependency-transparency: done
   docs-actions: done
-  docs-conditions: todo
+  docs-conditions:
+    status: exempt
+    comment: This integration does not provide any custom conditions.
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
-  docs-triggers: todo
-  entity-event-setup: todo
+  docs-triggers:
+    status: exempt
+    comment: This integration does not provide any custom triggers.
+  entity-event-setup:
+    status: exempt
+    comment: Entities do not create event subscriptions; coordinator subscriptions are managed separately.
   entity-unique-id: done
   has-entity-name: done
   runtime-data: done
