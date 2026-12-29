@@ -30,6 +30,9 @@ STEP_USER_DATA_SCHEMA = probatio.Schema(
         probatio.Required(CONF_PASSWORD): probatio.All(str, probatio.Length(min=1)),
     }
 )
+STEP_REAUTH_CONFIRM_DATA_SCHEMA = probatio.Schema(
+    {probatio.Required(CONF_PASSWORD): probatio.All(str, probatio.Length(min=1))}
+)
 
 
 async def validate_input(hass: HomeAssistant, data: dict[str, str]) -> str:
@@ -48,6 +51,42 @@ class ConfigFlow(HomeAssistantConfigFlow, domain=DOMAIN):
     """Handle a config flow for Nubia Care."""
 
     VERSION = 1
+
+    async def async_step_reauth(self, _entry_data: dict[str, str]) -> ConfigFlowResult:
+        """Start reauthentication for an existing account."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, str] | None = None
+    ) -> ConfigFlowResult:
+        """Validate the new password for an existing account."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            entry = self._get_reauth_entry()
+            data = {
+                CONF_USERNAME: entry.data[CONF_USERNAME],
+                CONF_PASSWORD: user_input[CONF_PASSWORD],
+            }
+            try:
+                await validate_input(self.hass, data)
+            except NubiaAuthenticationError:
+                errors["base"] = "invalid_auth"
+            except NubiaError:
+                _LOGGER.exception("Unable to validate Nubia Care account")
+                errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Unexpected error reauthenticating Nubia Care")
+                errors["base"] = "unknown"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=STEP_REAUTH_CONFIRM_DATA_SCHEMA,
+            errors=errors,
+        )
 
     async def async_step_user(
         self, user_input: dict[str, str] | None = None

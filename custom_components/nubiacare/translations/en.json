@@ -7,6 +7,11 @@
           "username": "Username",
           "password": "Password"
         }
+      },
+      "reauth_confirm": {
+        "data": {
+          "password": "New password"
+        }
       }
     },
     "error": {
